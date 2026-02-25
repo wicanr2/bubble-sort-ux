@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>智慧排序操作控制台</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+  <style>
+    /* =============================
+       設計變數區 Design Tokens
+    ============================== */
+    :root {
+      --color-bg: #f6f2ec;
+      --color-surface: #ffffff;
+      --color-surface-2: #f2ede5;
+      --color-primary: #6b5a43;
+      --color-primary-soft: #c7b59a;
+      --color-text: #2b2621;
+      --color-text-muted: #746a60;
+      --color-border: #e2d7c8;
+      --color-success: #5f7a64;
+      --color-warning: #8b7457;
+      --color-danger: #8b5b53;
+
+      --font-title: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-caption: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono", monospace;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-7: 32px;
+      --space-8: 40px;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+
+      --shadow-soft: 0 8px 24px rgba(43, 38, 33, 0.08);
+      --shadow-strong: 0 14px 40px rgba(43, 38, 33, 0.12);
+
+      --border-width: 1px;
+
+      --dur-fast: 120ms;
+      --dur-med: 220ms;
+      --dur-slow: 420ms;
+      --ease-smooth: cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      color: var(--color-text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(107, 90, 67, 0.08), transparent 60%),
+        radial-gradient(1200px 600px at 90% -10%, rgba(107, 90, 67, 0.06), transparent 60%),
+        var(--color-bg);
+      min-height: 100vh;
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      font-family: var(--font-title);
+      letter-spacing: 0.2px;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    .page {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: var(--space-7) var(--space-6) var(--space-8);
+    }
+
+    /* =============================
+       頁首區 Header
+    ============================== */
+    .header {
+      display: flex;
+      gap: var(--space-6);
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-6);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.82));
+      box-shadow: var(--shadow-soft);
+      border: var(--border-width) solid var(--color-border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 30px 30px, rgba(107, 90, 67, 0.06) 0, transparent 35%),
+        radial-gradient(circle at 100% 0, rgba(107, 90, 67, 0.04) 0, transparent 40%);
+      pointer-events: none;
+    }
+
+    .header-title {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      z-index: 1;
+    }
+
+    .header-title h1 {
+      font-size: 28px;
+    }
+
+    .header-title .subtitle {
+      font-size: 14px;
+      color: var(--color-text-muted);
+    }
+
+    .header-status {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--space-2);
+      z-index: 1;
+    }
+
+    .status-line {
+      font-size: 14px;
+      color: var(--color-text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(107, 90, 67, 0.12);
+      color: var(--color-primary);
+      font-weight: 600;
+      font-size: 13px;
+      border: 1px solid rgba(107, 90, 67, 0.2);
+    }
+
+    /* =============================
+       版面布局
+    ============================== */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: var(--space-6);
+      margin-top: var(--space-6);
+    }
+
+    .card {
+      background: var(--color-surface);
+      border-radius: var(--radius-md);
+      border: var(--border-width) solid var(--color-border);
+      box-shadow: var(--shadow-soft);
+      padding: var(--space-6);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+      font-size: 18px;
+    }
+
+    .card-title::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--color-primary);
+      box-shadow: 0 0 0 4px rgba(107, 90, 67, 0.12);
+    }
+
+    .col-7 { grid-column: span 7; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-12 { grid-column: span 12; }
+
+    /* =============================
+       表單與控制區
+    ============================== */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+    }
+
+    .label {
+      font-size: 13px;
+      color: var(--color-text-muted);
+    }
+
+    .input,
+    .select {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: var(--border-width) solid var(--color-border);
+      background: var(--color-surface-2);
+      font-size: 14px;
+      transition: border-color var(--dur-med) var(--ease-smooth),
+                  box-shadow var(--dur-med) var(--ease-smooth),
+                  background var(--dur-med) var(--ease-smooth);
+    }
+
+    .input::placeholder {
+      color: #9a8f82;
+    }
+
+    .input:hover,
+    .select:hover {
+      border-color: rgba(107, 90, 67, 0.5);
+    }
+
+    .input:focus,
+    .select:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(107, 90, 67, 0.18);
+      background: #fff;
+    }
+
+    .input:disabled,
+    .select:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .helper-text {
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+
+    /* =============================
+       巴洛克按鈕樣式區
+    ============================== */
+    .btn {
+      position: relative;
+      border: none;
+      cursor: pointer;
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform var(--dur-fast) var(--ease-smooth),
+                  box-shadow var(--dur-med) var(--ease-smooth),
+                  background var(--dur-med) var(--ease-smooth);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      letter-spacing: 0.2px;
+      outline: none;
+    }
+
+    .btn::before,
+    .btn::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #7a6448, #5f4c36);
+      color: #fdf8f1;
+      box-shadow: 0 10px 20px rgba(79, 63, 44, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-primary::before {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #f7f2ea, #e8dfd2);
+      color: var(--color-primary);
+      border: 1px solid rgba(107, 90, 67, 0.3);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.65);
+    }
+
+    .btn-secondary::before {
+      border: 1px solid rgba(107, 90, 67, 0.15);
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 28px rgba(79, 63, 44, 0.22);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+      box-shadow: 0 6px 14px rgba(79, 63, 44, 0.2);
+    }
+
+    .btn:focus-visible {
+      box-shadow: 0 0 0 3px rgba(107, 90, 67, 0.35);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    /* =============================
+       狀態顯示區
+    ============================== */
+    .status-panel {
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .badge::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.35;
+      background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.6), transparent 60%);
+      pointer-events: none;
+      animation: badgeGlow 2.8s var(--ease-smooth) infinite;
+    }
+
+    .badge.idle {
+      color: var(--color-primary);
+      background: rgba(107, 90, 67, 0.12);
+      border-color: rgba(107, 90, 67, 0.2);
+    }
+
+    .badge.processing {
+      color: var(--color-warning);
+      background: rgba(139, 116, 87, 0.12);
+      border-color: rgba(139, 116, 87, 0.25);
+    }
+
+    .badge.success {
+      color: var(--color-success);
+      background: rgba(95, 122, 100, 0.12);
+      border-color: rgba(95, 122, 100, 0.25);
+    }
+
+    .badge.error {
+      color: var(--color-danger);
+      background: rgba(139, 91, 83, 0.12);
+      border-color: rgba(139, 91, 83, 0.25);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+
+    /* =============================
+       視覺監控動畫區
+    ============================== */
+    .anim-wrap {
+      height: 160px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #f4efe8, #eee6da);
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--color-border);
+    }
+
+    .halo {
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(107, 90, 67, 0.25), transparent 65%);
+      filter: blur(4px);
+      animation: floatHalo 6s var(--ease-smooth) infinite;
+      opacity: 0.8;
+    }
+
+    .halo.two {
+      width: 260px;
+      height: 260px;
+      left: 55%;
+      top: 10%;
+      animation-delay: -2s;
+    }
+
+    .scanline {
+      position: absolute;
+      width: 100%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(107, 90, 67, 0.45), transparent);
+      animation: scan 3.6s var(--ease-smooth) infinite;
+      opacity: 0.7;
+    }
+
+    /* =============================
+       紀錄區
+    ============================== */
+    .log-list {
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .log-item {
+      padding: var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-2);
+      display: grid;
+      gap: var(--space-1);
+    }
+
+    .log-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: 13px;
+    }
+
+    .log-desc {
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+
+    /* =============================
+       Canvas區
+    ============================== */
+    #canvas-container {
+      width: 100%;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-soft);
+      background: #fff;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: auto !important;
+    }
+
+    /* =============================
+       響應式
+    ============================== */
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: repeat(6, 1fr); }
+      .col-7, .col-5, .col-6 { grid-column: span 6; }
+    }
+
+    @media (max-width: 640px) {
+      .page { padding: var(--space-5); }
+      .grid { grid-template-columns: repeat(1, 1fr); }
+      .col-7, .col-5, .col-6, .col-12 { grid-column: span 1; }
+      .header { flex-direction: column; align-items: flex-start; }
+      .header-status { align-items: flex-start; }
+      .btn-row { flex-direction: column; }
+    }
+
+    @keyframes floatHalo {
+      0% { transform: translate(-10%, -10%) scale(0.9); }
+      50% { transform: translate(20%, 10%) scale(1.05); }
+      100% { transform: translate(-10%, -10%) scale(0.9); }
+    }
+
+    @keyframes scan {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(140px); }
+      100% { transform: translateY(0); }
+    }
+
+    @keyframes badgeGlow {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 0.45; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header" aria-label="系統狀態">
+      <div class="header-title">
+        <h1>智慧排序操作控制台</h1>
+        <div class="subtitle">泡沫排序視覺化與控制介面</div>
+      </div>
+      <div class="header-status">
+        <div class="status-pill">系統狀態：連線正常</div>
+        <div class="status-line">最後同步：<span id="header-time">--:--</span></div>
+      </div>
+    </header>
+
+    <section class="grid">
+      <!-- 主要操作區 -->
+      <div class="card col-7">
+        <h2 class="card-title">主要操作</h2>
+        <div class="form-group">
+          <label class="label" for="command-input">指令內容</label>
+          <input class="input" id="command-input" type="text" placeholder="請輸入指令或內容" />
+          <div class="helper-text">可輸入備註或指令，系統將同步記錄。</div>
+        </div>
+
+        <div class="form-group">
+          <label class="label" for="mode-select">模式選擇</label>
+          <select class="select" id="mode-select">
+            <option value="standard">標準模式</option>
+            <option value="secure">安全模式</option>
+            <option value="audit">稽核模式</option>
+          </select>
+          <div class="helper-text">不同模式不影響排序，但會記錄在操作紀錄。</div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="execute-btn">執行操作</button>
+          <button class="btn btn-secondary" id="clear-btn">清除內容</button>
+        </div>
+      </div>
+
+      <!-- 狀態顯示區 -->
+      <div class="card col-5">
+        <h2 class="card-title">執行狀態</h2>
+        <div class="status-panel">
+          <div class="status-row">
+            <span>目前狀態</span>
+            <span class="badge idle" id="status-badge">待命</span>
+          </div>
+          <div class="status-row">
+            <span>最近更新時間</span>
+            <span class="mono" id="status-time">--:--</span>
+          </div>
+          <div>
+            <div class="label" style="margin-bottom: 6px;">訊息內容</div>
+            <div class="helper-text" id="status-message">系統待命中，等待操作指令。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 排序視覺化區 -->
+      <div class="card col-7">
+        <h2 class="card-title">排序視覺化</h2>
+        <div id="canvas-container"></div>
+        <div class="helper-text" style="margin-top: 12px;">顏色將標示比較中與已排序的區段。</div>
+      </div>
+
+      <!-- 參數控制區 -->
+      <div class="card col-5">
+        <h2 class="card-title">參數與種子</h2>
+        <div class="form-group">
+          <label class="label" for="seed-input">隨機種子</label>
+          <input class="input" id="seed-input" type="number" min="1" placeholder="請輸入種子" />
+          <div class="btn-row" style="margin-top: 8px;">
+            <button class="btn btn-secondary" id="seed-prev">上一個</button>
+            <button class="btn btn-secondary" id="seed-next">下一個</button>
+            <button class="btn btn-secondary" id="seed-random">隨機種子</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="label" for="comparisonsPerFrame">每影格比較次數</label>
+          <input class="input" id="comparisonsPerFrame" type="range" min="10" max="2000" step="10" />
+          <div class="helper-text">目前值：<span id="comparisons-value">300</span></div>
+        </div>
+
+        <div class="form-group">
+          <label class="label" for="heightScale">高度比例</label>
+          <input class="input" id="heightScale" type="range" min="0.6" max="1.2" step="0.05" />
+          <div class="helper-text">目前值：<span id="height-value">1.0</span></div>
+        </div>
+
+        <div class="form-group">
+          <label class="label">顏色配置</label>
+          <div class="btn-row">
+            <input class="input" id="color1" type="color" value="#d97757" />
+            <input class="input" id="color2" type="color" value="#6a9bcc" />
+            <input class="input" id="color3" type="color" value="#788c5d" />
+          </div>
+          <div class="helper-text">依序為：預設 / 比較中 / 已排序。</div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="regenerate-btn">重新生成</button>
+          <button class="btn btn-secondary" id="reset-btn">重置參數</button>
+        </div>
+      </div>
+
+      <!-- 視覺監控動畫 -->
+      <div class="card col-6">
+        <h2 class="card-title">視覺監控</h2>
+        <div class="anim-wrap" aria-hidden="true">
+          <div class="halo"></div>
+          <div class="halo two"></div>
+          <div class="scanline"></div>
+        </div>
+        <div class="helper-text" style="margin-top: 12px;">柔和波動顯示系統節奏，不影響操作。</div>
+      </div>
+
+      <!-- 操作紀錄 -->
+      <div class="card col-6">
+        <h2 class="card-title">操作紀錄</h2>
+        <div class="log-list" id="log-list">
+          <div class="log-item">
+            <div class="log-top">
+              <span class="mono">09:16</span>
+              <span class="badge success">成功</span>
+            </div>
+            <strong>資料同步</strong>
+            <div class="log-desc">完成 24 筆資料驗證與入庫。</div>
+          </div>
+          <div class="log-item">
+            <div class="log-top">
+              <span class="mono">09:03</span>
+              <span class="badge idle">待命</span>
+            </div>
+            <strong>規則更新</strong>
+            <div class="log-desc">等待管理者審核變更內容。</div>
+          </div>
+          <div class="log-item">
+            <div class="log-top">
+              <span class="mono">08:48</span>
+              <span class="badge processing">處理中</span>
+            </div>
+            <strong>批次檢核</strong>
+            <div class="log-desc">正在比對 3 份報表差異。</div>
+          </div>
+          <div class="log-item">
+            <div class="log-top">
+              <span class="mono">08:30</span>
+              <span class="badge success">成功</span>
+            </div>
+            <strong>風險掃描</strong>
+            <div class="log-desc">未發現異常事件。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =============================
+    // Bubble Sort Parameters
+    // =============================
+    const totalValues = 1000;
+    let values = [];
+    let iIndex = 0;
+    let jIndex = 0;
+    let isSorted = false;
+
+    let params = {
+      seed: 12345,
+      comparisonsPerFrame: 300,
+      heightScale: 1.0,
+      colorPalette: ['#d97757', '#6a9bcc', '#788c5d']
+    };
+    const defaultParams = { ...params };
+
+    // =============================
+    // p5.js Setup
+    // =============================
+    function setup() {
+      const canvas = createCanvas(1200, 700);
+      canvas.parent('canvas-container');
+      initializeSystem();
+    }
+
+    function initializeSystem() {
+      randomSeed(params.seed);
+      noiseSeed(params.seed);
+
+      values = Array.from({ length: totalValues }, (_, i) => i + 1);
+      shuffleValues();
+
+      iIndex = 0;
+      jIndex = 0;
+      isSorted = false;
+    }
+
+    function shuffleValues() {
+      for (let i = values.length - 1; i > 0; i--) {
+        const j = floor(random(i + 1));
+        const temp = values[i];
+        values[i] = values[j];
+        values[j] = temp;
+      }
+    }
+
+    function draw() {
+      background(246, 242, 236);
+
+      const barWidth = width / totalValues;
+      const maxHeight = height - 40;
+      const sortedStart = totalValues - iIndex;
+
+      for (let k = 0; k < totalValues; k++) {
+        let barHeight = (values[k] / totalValues) * maxHeight * params.heightScale;
+        barHeight = min(barHeight, maxHeight);
+        const x = k * barWidth;
+        const y = height - barHeight - 20;
+
+        if (!isSorted && (k === jIndex || k === jIndex + 1)) {
+          fill(params.colorPalette[1]);
+        } else if (isSorted || k >= sortedStart) {
+          fill(params.colorPalette[2]);
+        } else {
+          fill(params.colorPalette[0]);
+        }
+
+        rect(x, y, barWidth + 0.5, barHeight);
+      }
+
+      drawStatus();
+
+      if (!isSorted) {
+        for (let step = 0; step < params.comparisonsPerFrame; step++) {
+          bubbleStep();
+          if (isSorted) break;
+        }
+      }
+    }
+
+    function bubbleStep() {
+      if (iIndex >= totalValues - 1) {
+        isSorted = true;
+        return;
+      }
+
+      if (jIndex >= totalValues - iIndex - 1) {
+        jIndex = 0;
+        iIndex += 1;
+        return;
+      }
+
+      if (values[jIndex] > values[jIndex + 1]) {
+        const temp = values[jIndex];
+        values[jIndex] = values[jIndex + 1];
+        values[jIndex + 1] = temp;
+      }
+
+      jIndex += 1;
+    }
+
+    function drawStatus() {
+      noStroke();
+      fill(43, 38, 33, 180);
+      rect(20, 20, 260, 60, 8);
+      fill(246, 242, 236);
+      textSize(12);
+      textFont('Arial');
+      text(`總數：${totalValues}`, 36, 44);
+      text(isSorted ? '狀態：已完成排序' : `排序輪次：${iIndex + 1}`, 36, 62);
+    }
+
+    // =============================
+    // UI Logic
+    // =============================
+    const statusBadge = document.getElementById("status-badge");
+    const statusTime = document.getElementById("status-time");
+    const statusMessage = document.getElementById("status-message");
+    const headerTime = document.getElementById("header-time");
+    const executeBtn = document.getElementById("execute-btn");
+    const clearBtn = document.getElementById("clear-btn");
+    const commandInput = document.getElementById("command-input");
+    const modeSelect = document.getElementById("mode-select");
+    const logList = document.getElementById("log-list");
+
+    const seedInput = document.getElementById("seed-input");
+    const seedPrev = document.getElementById("seed-prev");
+    const seedNext = document.getElementById("seed-next");
+    const seedRandom = document.getElementById("seed-random");
+
+    const comparisonsInput = document.getElementById("comparisonsPerFrame");
+    const heightInput = document.getElementById("heightScale");
+    const comparisonsValue = document.getElementById("comparisons-value");
+    const heightValue = document.getElementById("height-value");
+    const color1 = document.getElementById("color1");
+    const color2 = document.getElementById("color2");
+    const color3 = document.getElementById("color3");
+    const regenerateBtn = document.getElementById("regenerate-btn");
+    const resetBtn = document.getElementById("reset-btn");
+
+    function formatTime() {
+      const now = new Date();
+      return now.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function updateStatus(state, message) {
+      statusBadge.textContent = state;
+      statusBadge.className = "badge " + stateClass(state);
+      statusMessage.textContent = message;
+      const time = formatTime();
+      statusTime.textContent = time;
+      headerTime.textContent = time;
+    }
+
+    function stateClass(state) {
+      if (state === "處理中") return "processing";
+      if (state === "成功") return "success";
+      if (state === "錯誤") return "error";
+      return "idle";
+    }
+
+    function addLogEntry(state, action, desc) {
+      const time = formatTime();
+      const item = document.createElement("div");
+      item.className = "log-item";
+      item.innerHTML = `
+        <div class="log-top">
+          <span class="mono">${time}</span>
+          <span class="badge ${stateClass(state)}">${state}</span>
+        </div>
+        <strong>${action}</strong>
+        <div class="log-desc">${desc}</div>
+      `;
+      logList.prepend(item);
+    }
+
+    executeBtn.addEventListener("click", () => {
+      const input = commandInput.value.trim();
+      const mode = modeSelect.value;
+      if (!input) {
+        updateStatus("錯誤", "請先輸入指令內容。");
+        addLogEntry("錯誤", "執行操作", "未輸入指令，操作中止。");
+        return;
+      }
+
+      updateStatus("處理中", "系統正在解析並執行指令…");
+      executeBtn.disabled = true;
+      clearBtn.disabled = true;
+
+      setTimeout(() => {
+        updateStatus("成功", "系統已完成指令處理。");
+        addLogEntry("成功", "執行操作", `模式：${mode}，指令已紀錄。`);
+        executeBtn.disabled = false;
+        clearBtn.disabled = false;
+      }, 1400);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      commandInput.value = "";
+      updateStatus("待命", "內容已清除，等待下一次操作。");
+      addLogEntry("待命", "清除內容", "已清空輸入欄位。");
+    });
+
+    function setSeed(value) {
+      const seed = Math.max(1, parseInt(value, 10) || 1);
+      params.seed = seed;
+      seedInput.value = seed;
+      initializeSystem();
+    }
+
+    seedPrev.addEventListener("click", () => setSeed(params.seed - 1));
+    seedNext.addEventListener("click", () => setSeed(params.seed + 1));
+    seedRandom.addEventListener("click", () => setSeed(Math.floor(Math.random() * 999999) + 1));
+    seedInput.addEventListener("change", (e) => setSeed(e.target.value));
+
+    comparisonsInput.addEventListener("input", (e) => {
+      params.comparisonsPerFrame = parseInt(e.target.value, 10);
+      comparisonsValue.textContent = params.comparisonsPerFrame;
+    });
+
+    heightInput.addEventListener("input", (e) => {
+      params.heightScale = parseFloat(e.target.value);
+      heightValue.textContent = params.heightScale.toFixed(2);
+    });
+
+    color1.addEventListener("input", (e) => {
+      params.colorPalette[0] = e.target.value;
+    });
+    color2.addEventListener("input", (e) => {
+      params.colorPalette[1] = e.target.value;
+    });
+    color3.addEventListener("input", (e) => {
+      params.colorPalette[2] = e.target.value;
+    });
+
+    regenerateBtn.addEventListener("click", () => {
+      initializeSystem();
+      updateStatus("待命", "已重新生成排序資料。");
+      addLogEntry("待命", "重新生成", "已重新洗牌並開始排序。");
+    });
+
+    resetBtn.addEventListener("click", () => {
+      params = { ...defaultParams };
+      seedInput.value = params.seed;
+      comparisonsInput.value = params.comparisonsPerFrame;
+      heightInput.value = params.heightScale;
+      comparisonsValue.textContent = params.comparisonsPerFrame;
+      heightValue.textContent = params.heightScale.toFixed(2);
+      color1.value = params.colorPalette[0];
+      color2.value = params.colorPalette[1];
+      color3.value = params.colorPalette[2];
+      initializeSystem();
+      updateStatus("待命", "已重置參數與視覺設定。");
+      addLogEntry("待命", "重置參數", "所有設定已回復預設。");
+    });
+
+    // 初始化
+    window.addEventListener("load", () => {
+      params.seed = Math.floor(Math.random() * 999999) + 1;
+      seedInput.value = params.seed;
+      comparisonsInput.value = params.comparisonsPerFrame;
+      heightInput.value = params.heightScale;
+      comparisonsValue.textContent = params.comparisonsPerFrame;
+      heightValue.textContent = params.heightScale.toFixed(2);
+      color1.value = params.colorPalette[0];
+      color2.value = params.colorPalette[1];
+      color3.value = params.colorPalette[2];
+      updateStatus("待命", "系統待命中，等待操作指令。");
+      headerTime.textContent = formatTime();
+      initializeSystem();
+    });
+  </script>
+</body>
+</html>
